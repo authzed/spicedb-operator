@@ -208,13 +208,11 @@ func (g *UpdateGraph) AvailableVersions(engine string, v v1alpha1.SpiceDBVersion
 }
 
 func explodeImage(image string) (baseImage, tag, digest string) {
-	imageMaybeTag, digest, hasDigest := strings.Cut(image, "@")
-	if !hasDigest {
-		digest = ""
-	}
-	baseImage, tag, hasTag := strings.Cut(imageMaybeTag, ":")
-	if !hasTag {
-		tag = ""
+	baseImage, digest, _ = strings.Cut(image, "@")
+	// Only a colon after the last slash separates the tag from the image name.
+	// Earlier colons belong to the registry host or port.
+	if colon := strings.LastIndexByte(baseImage, ':'); colon > strings.LastIndexByte(baseImage, '/') {
+		baseImage, tag = baseImage[:colon], baseImage[colon+1:]
 	}
 	return baseImage, tag, digest
 }

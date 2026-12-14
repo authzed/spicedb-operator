@@ -184,6 +184,9 @@ func TestAvailableVersions(t *testing.T) {
 func TestComputeTarget(t *testing.T) {
 	t.Parallel()
 
+	const registryImage = "registry.example.com:5000/authzed/spicedb"
+	const digest = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+
 	table := []struct {
 		name              string
 		graph             *UpdateGraph
@@ -218,6 +221,42 @@ func TestComputeTarget(t *testing.T) {
 			image:             "ghcr.io/authzed/spicedb:tag",
 			expectedBaseImage: "ghcr.io/authzed/spicedb",
 			expectedState:     State{Tag: "tag"},
+		},
+		{
+			name:              "registry port with tag",
+			graph:             &UpdateGraph{},
+			image:             registryImage + ":v1.0.0",
+			expectedBaseImage: registryImage,
+			expectedState:     State{Tag: "v1.0.0"},
+		},
+		{
+			name:              "registry port with digest",
+			graph:             &UpdateGraph{},
+			image:             registryImage + "@" + digest,
+			expectedBaseImage: registryImage,
+			expectedState:     State{Digest: digest},
+		},
+		{
+			name:              "registry port with tag and digest",
+			graph:             &UpdateGraph{},
+			image:             registryImage + ":v1.0.0@" + digest,
+			expectedBaseImage: registryImage,
+			expectedState:     State{Tag: "v1.0.0", Digest: digest},
+		},
+		{
+			name: "registry port without tag or digest uses update graph",
+			graph: &UpdateGraph{Channels: []Channel{{
+				Name:     "cockroachdb",
+				Metadata: map[string]string{"datastore": "cockroachdb"},
+				Edges:    EdgeSet{"v1.0.0": {"v1.0.1"}},
+				Nodes:    []State{{ID: "v1.0.1"}, {ID: "v1.0.0"}},
+			}}},
+			engine:            "cockroachdb",
+			currentVersion:    &v1alpha1.SpiceDBVersion{Name: "v1.0.0", Channel: "cockroachdb"},
+			image:             registryImage,
+			expectedBaseImage: registryImage,
+			expectedTarget:    &v1alpha1.SpiceDBVersion{Name: "v1.0.1", Channel: "cockroachdb"},
+			expectedState:     State{ID: "v1.0.1"},
 		},
 		{
 			name: "image without tag acts as base image",
