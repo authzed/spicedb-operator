@@ -2340,10 +2340,10 @@ channels:
     tag: v1.54.0
   - id: v1.51.1
     migration: add-expiration-support
-    tag: v1.52.0
+    tag: v1.51.1
   - id: v1.49.2
     migration: add-expiration-support
-    tag: v1.51.1
+    tag: v1.49.2
   - id: v1.48.0
     migration: add-expiration-support
     tag: v1.48.0
