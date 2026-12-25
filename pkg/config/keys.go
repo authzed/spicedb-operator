@@ -72,7 +72,7 @@ func (k *intOrStringKey[I]) pop(config RawConfig) (out I, err error) {
 	var parsed int64
 	parsed, err = strconv.ParseInt(fmt.Sprint(v), 10, bits)
 	if err != nil {
-		return out, err
+		return out, fmt.Errorf("invalid value for key %s: %w", k.key, err)
 	}
 	out = I(parsed)
 	return out, err
@@ -101,7 +101,7 @@ func (k *boolOrStringKey) pop(config RawConfig) (out bool, err error) {
 	case string:
 		out, err = strconv.ParseBool(value)
 		if err != nil {
-			return out, err
+			return out, fmt.Errorf("invalid value for key %s: %w", k.key, err)
 		}
 	case bool:
 		out = value

@@ -406,7 +406,7 @@ func NewConfig(cluster *v1alpha1.SpiceDBCluster, globalConfig *OperatorConfig, s
 
 	replicas, err := selectedReplicaKey.pop(config)
 	if err != nil {
-		errs = append(errs, fmt.Errorf("invalid value for replicas %q: %w", replicas, err))
+		errs = append(errs, err)
 	}
 
 	spiceConfig.Replicas = replicas
@@ -456,7 +456,7 @@ func NewConfig(cluster *v1alpha1.SpiceDBCluster, globalConfig *OperatorConfig, s
 
 			spiceConfig.PDB.Disabled, err = pdbDisabledSubKey.pop(pdbConfig)
 			if err != nil {
-				errs = append(errs, err)
+				errs = append(errs, fmt.Errorf("invalid pdb config: %w", err))
 			}
 
 			if s := pdbMaxUnavailableSubKey.pop(pdbConfig); s != "" {

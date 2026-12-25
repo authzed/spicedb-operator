@@ -42,16 +42,17 @@ func TestBoolOrStringKey(t *testing.T) {
 		value       any
 		def         bool
 		expected    any
-		err         bool
+		wantErr     string
 	}{
-		{"returns true as default when absent", nil, true, true, false},
-		{"returns false as default when absent", nil, false, false, false},
-		{"returns true when present", true, false, true, false},
-		{"returns false when present", false, true, false, false},
-		{"returns parsed true string", "true", false, true, false},
-		{"returns parsed false string", "false", true, false, false},
-		{"fails when invalid string", "", true, false, true},
-		{"fails with unexpected type", int64(1), true, false, true},
+		{"returns true as default when absent", nil, true, true, ""},
+		{"returns false as default when absent", nil, false, false, ""},
+		{"returns true when present", true, false, true, ""},
+		{"returns false when present", false, true, false, ""},
+		{"returns parsed true string", "true", false, true, ""},
+		{"returns parsed false string", "false", true, false, ""},
+		{"fails when empty string", "", true, false, `invalid value for key test: strconv.ParseBool: parsing "": invalid syntax`},
+		{"fails when invalid string", "yess", true, false, `invalid value for key test: strconv.ParseBool: parsing "yess": invalid syntax`},
+		{"fails with unexpected type", int64(1), true, false, "expected bool or string for key test"},
 	} {
 		t.Run(val.description, func(t *testing.T) {
 			t.Parallel()
@@ -65,8 +66,8 @@ func TestBoolOrStringKey(t *testing.T) {
 			if val.value != nil {
 				require.Empty(t, config)
 			}
-			if val.err {
-				require.Error(t, err)
+			if val.wantErr != "" {
+				require.EqualError(t, err, val.wantErr)
 			} else {
 				require.NoError(t, err)
 				require.Equal(t, val.expected, result)
@@ -83,13 +84,14 @@ func TestIntOrStringKey(t *testing.T) {
 		value       any
 		def         int64
 		expected    any
-		err         bool
+		wantErr     string
 	}{
-		{"returns default when absent", nil, 1, int64(1), false},
-		{"returns parsed value of string", "10", 1, int64(10), false},
-		{"returns int64 from float", float64(10), 1, int64(10), false},
-		{"fails when invalid string", "", 1, int64(1), true},
-		{"fails when unexpected type", struct{}{}, 1, int64(1), true},
+		{"returns default when absent", nil, 1, int64(1), ""},
+		{"returns parsed value of string", "10", 1, int64(10), ""},
+		{"returns int64 from float", float64(10), 1, int64(10), ""},
+		{"fails when empty string", "", 1, int64(1), `invalid value for key test: strconv.ParseInt: parsing "": invalid syntax`},
+		{"fails when invalid string", "two", 1, int64(1), `invalid value for key test: strconv.ParseInt: parsing "two": invalid syntax`},
+		{"fails when unexpected type", struct{}{}, 1, int64(1), `invalid value for key test: strconv.ParseInt: parsing "{}": invalid syntax`},
 	} {
 		t.Run(val.description, func(t *testing.T) {
 			t.Parallel()
@@ -103,8 +105,8 @@ func TestIntOrStringKey(t *testing.T) {
 			if val.value != nil {
 				require.Empty(t, config)
 			}
-			if val.err {
-				require.Error(t, err)
+			if val.wantErr != "" {
+				require.EqualError(t, err, val.wantErr)
 			} else {
 				require.NoError(t, err)
 				require.Equal(t, val.expected, result)
