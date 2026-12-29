@@ -556,6 +556,7 @@ func NewConfig(cluster *v1alpha1.SpiceDBCluster, globalConfig *OperatorConfig, s
 		out.unpatchedService(),
 		out.unpatchedMigrationJob(hash.Object("")),
 		out.unpatchedDeployment(hash.Object(""), hash.Object("")),
+		out.unpatchedPDB(),
 	} {
 		applied, diff, err := ApplyPatches(obj, obj, out.Patches, resolver)
 		if err != nil {
@@ -1034,6 +1035,16 @@ func (c *Config) PodDisruptionBudget() *applypolicyv1.PodDisruptionBudgetApplyCo
 	unpatched := c.unpatchedPDB()
 	_, _, _ = ApplyPatches(unpatched, d, c.Patches, c.PatchMeta)
 
+	// not allowed to patch out the spec
+	if d.Spec == nil {
+		d.Spec = unpatched.Spec
+	}
+
+	// not allowed to patch out the selector
+	if d.Spec.Selector == nil {
+		d.Spec.Selector = unpatched.Spec.Selector
+	}
+
 	// ensure patches don't overwrite anything critical for operator function
 	d.WithName(name).WithNamespace(c.Namespace).WithOwnerReferences(c.ownerRef()).
 		WithLabels(c.commonLabels(name)).
@@ -1059,6 +1070,7 @@ func (c *Config) unpatchedPDB() *applypolicyv1.PodDisruptionBudgetApplyConfigura
 
 	return applypolicyv1.PodDisruptionBudget(pdbName(c.Name), c.Namespace).
 		WithLabels(metadata.LabelsForComponent(c.Name, metadata.ComponentPDBLabel)).
+		WithLabels(c.commonLabels(pdbName(c.Name))).
 		WithSpec(spec)
 }
 
