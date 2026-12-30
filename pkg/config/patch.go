@@ -86,7 +86,9 @@ func ApplyPatches[K any](object, out K, patches []v1alpha1.Patch, resolver Patch
 					errs = append(errs, fmt.Errorf("error applying patch %d, couldn't resolve patch metadata: %w", i, err))
 					continue
 				}
-				patched, err := strategicpatch.StrategicMergePatchUsingLookupPatchMeta(encoded, jsonPatch, lookupPatchMeta)
+				patched, err := recoverPatch(func() ([]byte, error) {
+					return strategicpatch.StrategicMergePatchUsingLookupPatchMeta(encoded, jsonPatch, lookupPatchMeta)
+				})
 				if err != nil {
 					errs = append(errs, fmt.Errorf("error applying patch %d, to object: %w", i, err))
 					continue
@@ -94,7 +96,9 @@ func ApplyPatches[K any](object, out K, patches []v1alpha1.Patch, resolver Patch
 				encoded = patched
 			} else {
 				json6902patch := jsonpatch.Patch([]jsonpatch.Operation{json6902op})
-				patched, err := json6902patch.Apply(encoded)
+				patched, err := recoverPatch(func() ([]byte, error) {
+					return json6902patch.Apply(encoded)
+				})
 				if err != nil {
 					errs = append(errs, fmt.Errorf("error applying patch %d to object: %w", i, err))
 					continue
@@ -115,4 +119,15 @@ func ApplyPatches[K any](object, out K, patches []v1alpha1.Patch, resolver Patch
 		diff = !bytes.Equal(encoded, initial)
 	}
 	return count, diff, kerrors.NewAggregate(errs)
+}
+
+// recoverPatch returns an error if apply panics. The patch libraries panic on
+// some malformed patches instead of returning an error.
+func recoverPatch(apply func() ([]byte, error)) (patched []byte, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("malformed patch: %v", r)
+		}
+	}()
+	return apply()
 }
