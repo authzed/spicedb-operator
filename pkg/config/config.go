@@ -549,15 +549,18 @@ func NewConfig(cluster *v1alpha1.SpiceDBCluster, globalConfig *OperatorConfig, s
 
 	// Validate that patches apply cleanly ahead of time
 	totalAppliedPatches := 0
-	for _, obj := range []any{
+	objects := []any{
 		out.unpatchedServiceAccount(),
 		out.unpatchedRole(),
 		out.unpatchedRoleBinding(),
 		out.unpatchedService(),
 		out.unpatchedMigrationJob(hash.Object("")),
 		out.unpatchedDeployment(hash.Object(""), hash.Object("")),
-		out.unpatchedPDB(),
-	} {
+	}
+	if !out.PDB.Disabled {
+		objects = append(objects, out.unpatchedPDB())
+	}
+	for _, obj := range objects {
 		applied, diff, err := ApplyPatches(obj, obj, out.Patches, resolver)
 		if err != nil {
 			errs = append(errs, err)

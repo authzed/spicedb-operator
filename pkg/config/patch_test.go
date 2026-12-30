@@ -24,6 +24,33 @@ func TestApplyPatches(t *testing.T) {
 	runPatchTests(t, fileMountTests)
 }
 
+func TestApplyPatchesMalformed(t *testing.T) {
+	t.Parallel()
+
+	for name, patch := range map[string]string{
+		"replace without a value":      `{"op": "replace", "path": ""}`,
+		"test without a value":         `{"op": "test", "path": ""}`,
+		"test with a null list item":   `{"op": "test", "path": "/spec/template/spec/containers", "value": [null]}`,
+		"object instead of a name":     `{"spec": {"template": {"spec": {"containers": [{"name": {}}]}}}}`,
+		"object instead of a key name": `{"$retainKeys": [{}]}`,
+	} {
+		for _, kind := range []string{"Deployment", wildcard} {
+			t.Run(name+" "+kind, func(t *testing.T) {
+				t.Parallel()
+
+				deployment := baseDeployment()
+				count, _, err := ApplyPatches(deployment, deployment, []v1alpha1.Patch{{
+					Kind:  kind,
+					Patch: json.RawMessage(patch),
+				}}, newTestPatchMetaResolver())
+				require.ErrorContains(t, err, "malformed patch")
+				require.Zero(t, count)
+				require.Equal(t, baseDeployment(), deployment)
+			})
+		}
+	}
+}
+
 type patchTestCase[K any] struct {
 	name        string
 	object      K

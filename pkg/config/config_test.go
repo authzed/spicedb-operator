@@ -3678,6 +3678,27 @@ spec: bad
 			wantPDBDisabled: true,
 		},
 		{
+			name: "patch that can't be applied is ignored if pdb is disabled",
+			cluster: v1alpha1.ClusterSpec{
+				SecretRef: "test-secret",
+				Config: json.RawMessage(`
+					{
+						"datastoreEngine": "cockroachdb",
+						"pdb": {
+							"disabled": true
+						}
+					}
+				`),
+				Patches: []v1alpha1.Patch{{
+					Kind: "PodDisruptionBudget",
+					Patch: json.RawMessage(`
+spec: bad
+`),
+				}},
+			},
+			wantPDBDisabled: true,
+		},
+		{
 			name: "pdb with custom maxUnavailable integer",
 			cluster: v1alpha1.ClusterSpec{
 				SecretRef: "test-secret",
