@@ -3424,6 +3424,77 @@ metadata:
 	}
 }
 
+func TestNewConfig_InvalidValueErrors(t *testing.T) {
+	t.Parallel()
+
+	resources := newTestPatchMetaResolver()
+	for _, tt := range []struct {
+		name        string
+		config      string
+		wantErr     string
+		wantWarning string
+	}{
+		{
+			name:        "projectLabels",
+			config:      `"projectLabels": "yess"`,
+			wantWarning: `defaulting to false: invalid value for key projectLabels: strconv.ParseBool: parsing "yess": invalid syntax`,
+		},
+		{
+			name:        "projectAnnotations",
+			config:      `"projectAnnotations": "yess"`,
+			wantWarning: `defaulting to false: invalid value for key projectAnnotations: strconv.ParseBool: parsing "yess": invalid syntax`,
+		},
+		{
+			name:    "dispatchEnabled",
+			config:  `"dispatchEnabled": "yess"`,
+			wantErr: `invalid value for key dispatchEnabled: strconv.ParseBool: parsing "yess": invalid syntax`,
+		},
+		{
+			name:    "skipMigrations",
+			config:  `"skipMigrations": "yess"`,
+			wantErr: `invalid value for key skipMigrations: strconv.ParseBool: parsing "yess": invalid syntax`,
+		},
+		{
+			name:    "skipTLSWarning",
+			config:  `"skipTLSWarning": "yess"`,
+			wantErr: `invalid value for key skipTLSWarning: strconv.ParseBool: parsing "yess": invalid syntax`,
+		},
+		{
+			name:    "pdb.disabled",
+			config:  `"pdb": {"disabled": "yess"}`,
+			wantErr: `invalid pdb config: invalid value for key disabled: strconv.ParseBool: parsing "yess": invalid syntax`,
+		},
+		{
+			name:    "replicas",
+			config:  `"replicas": "two"`,
+			wantErr: `invalid value for key replicas: strconv.ParseInt: parsing "two": invalid syntax`,
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			cluster := &v1alpha1.SpiceDBCluster{
+				ObjectMeta: metav1.ObjectMeta{Name: "test", Namespace: "test", UID: types.UID("1")},
+				Spec: v1alpha1.ClusterSpec{
+					SecretRef: "test-secret",
+					Config:    json.RawMessage(`{"datastoreEngine": "cockroachdb", ` + tt.config + `}`),
+				},
+			}
+			secret := &corev1.Secret{Data: map[string][]byte{
+				"datastore_uri": []byte("uri"),
+				"preshared_key": []byte("psk"),
+			}}
+			_, warning, err := NewConfig(cluster, ptr.To(testGlobalConfig.Copy()), singleSecretMap("test-secret", secret), resources)
+			if tt.wantErr != "" {
+				require.EqualError(t, err, tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			require.ErrorContains(t, warning, tt.wantWarning)
+		})
+	}
+}
+
 func TestPDB(t *testing.T) {
 	t.Parallel()
 
